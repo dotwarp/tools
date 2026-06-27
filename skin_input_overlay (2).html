@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Skin Input Overlay for Streamers</title>
+    <!-- Tailwind CSS for sleek UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+        }
+        /* Hide scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4f46e5;
+            border-radius: 3px;
+        }
+        /* Special active state animation for keyboard keys in UI */
+        .key-active {
+            transform: translateY(2px);
+            background-color: #4f46e5 !important;
+            color: white !important;
+            box-shadow: 0 0 10px rgba(79, 70, 229, 0.8) !important;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col md:flex-row overflow-hidden select-none">
+
+    <!-- Left Control Panel -->
+    <div id="controlPanel" class="w-full md:w-80 bg-neutral-900 border-r border-neutral-800 flex flex-col h-2/5 md:h-full z-10 transition-all duration-300 overflow-y-auto">
+        <!-- Header -->
+        <div class="p-4 border-b border-neutral-800 flex items-center justify-between">
+            <h1 class="text-lg font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-keyboard text-indigo-500"></i>
+                <span>Skin Input Overlay</span>
+            </h1>
+            <span class="text-xs bg-indigo-900 text-indigo-300 px-2 py-0.5 rounded-full font-semibold">v1.8.3</span>
+        </div>
+
+        <!-- Controls Container -->
+        <div class="p-4 space-y-6 flex-1">
+            <!-- 1. Skin Upload -->
+            <div class="space-y-2">
+                <label class="text-sm font-semibold text-neutral-300 block">1. スキンを選択 (.png)</label>
+                <div class="flex items-center justify-center w-full">
+                    <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-neutral-700 rounded-lg cursor-pointer bg-neutral-950 hover:bg-neutral-800 hover:border-indigo-500 transition-colors">
+                        <div class="flex flex-col items-center justify-center pt-3 pb-3">
+                            <i class="fa-solid fa-file-image text-neutral-500 text-xl mb-1"></i>
+                            <p class="text-xs text-neutral-400"><span class="font-bold text-indigo-400">クリックしてアップロード</span></p>
+                            <p class="text-[10px] text-neutral-500 mt-0.5">またはドラッグ＆ドロップ</p>
+                        </div>
+                        <input id="skinInput" type="file" accept="image/png" class="hidden" />
+                    </label>
+                </div>
+                <!-- Model Type Selector -->
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                    <button id="btnSteve" class="py-1 px-2 text-xs font-semibold rounded bg-indigo-600 text-white border border-indigo-500 hover:bg-indigo-700 transition">
+                        Steve (通常腕 4px)
+                    </button>
+                    <button id="btnAlex" class="py-1 px-2 text-xs font-semibold rounded bg-neutral-800 text-neutral-400 border border-neutral-700 hover:bg-neutral-700 hover:text-white transition">
+                        Alex (細い腕 3px)
+                    </button>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                    <input type="checkbox" id="checkOuterLayer" checked class="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4 bg-neutral-950 border-neutral-700">
+                    <label for="checkOuterLayer" class="text-xs text-neutral-400">アウターレイヤー (服の2層目) を描画</label>
+                </div>
+            </div>
+
+            <!-- 2. Overlay Settings -->
+            <div class="space-y-2">
+                <label class="text-sm font-semibold text-neutral-300 block">2. 背景・カラー設定</label>
+                <!-- Chroma Key Shortcuts -->
+                <div class="grid grid-cols-3 gap-1">
+                    <button onclick="changeBg('#00ff00')" class="py-1.5 px-1 text-[11px] rounded bg-green-500 text-black font-bold hover:bg-green-400 transition">
+                        Green
+                    </button>
+                    <button onclick="changeBg('#0000ff')" class="py-1.5 px-1 text-[11px] rounded bg-blue-600 text-white font-bold hover:bg-blue-500 transition">
+                        Blue
+                    </button>
+                    <button onclick="changeBg('#1a1a1a')" class="py-1.5 px-1 text-[11px] rounded bg-neutral-800 text-white font-bold hover:bg-neutral-700 transition">
+                        Dark
+                    </button>
+                </div>
+                <!-- Custom Color Picker -->
+                <div class="flex items-center justify-between gap-2 mt-2 bg-neutral-950 p-2 rounded border border-neutral-800">
+                    <span class="text-xs text-neutral-400">カスタム色:</span>
+                    <input type="color" id="bgColorPicker" value="#1a1a1a" class="w-8 h-6 bg-transparent border-none cursor-pointer">
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                    <input type="checkbox" id="checkTransparent" class="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4 bg-neutral-950 border-neutral-700">
+                    <label for="checkTransparent" class="text-xs text-neutral-400">背景を透過する（OBSソース用）</label>
+                </div>
+            </div>
+
+            <!-- 3. Arm Tracking Modes -->
+            <div class="space-y-2">
+                <label class="text-sm font-semibold text-neutral-300 block">3. 動作設定</label>
+                <!-- Simulation Auto Mode -->
+                <div class="flex items-center justify-between bg-neutral-950 p-2 rounded border border-neutral-800">
+                    <div class="flex flex-col">
+                        <span class="text-xs text-neutral-300 font-medium">オートデモ運転</span>
+                        <span class="text-[10px] text-neutral-500">自動で全キー入力を再現します</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="checkDemoMode" class="sr-only peer">
+                        <div class="w-9 h-5 bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                    </label>
+                </div>
+                <div class="space-y-1 mt-2">
+                    <div class="flex justify-between text-xs text-neutral-400">
+                        <span>首の追従（マウス）:</span>
+                        <span id="headSpeedVal">1.0</span>
+                    </div>
+                    <input type="range" id="rangeHeadSpeed" min="0" max="2" step="0.1" value="1.0" class="w-full accent-indigo-500 h-1 bg-neutral-800 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+
+            <!-- 4. Key Bind Customizer -->
+            <div class="space-y-2 border-t border-neutral-800 pt-4">
+                <label class="text-sm font-semibold text-neutral-300 block">4. 主要アクションバインド</label>
+                <span class="text-[10px] text-neutral-500 block">特定のマイクラ動作用キーを設定できます。全60%キーは個別に自動反応します。</span>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="flex flex-col space-y-1">
+                        <span class="text-[11px] text-neutral-400">前進 (Default: W)</span>
+                        <button id="bindW" onclick="startKeyBinding('w')" class="py-1 px-2 text-xs bg-neutral-950 border border-neutral-700 rounded text-indigo-400 hover:border-indigo-500 transition font-mono">KeyW</button>
+                    </div>
+                    <div class="flex flex-col space-y-1">
+                        <span class="text-[11px] text-neutral-400">左移動 (Default: A)</span>
+                        <button id="bindA" onclick="startKeyBinding('a')" class="py-1 px-2 text-xs bg-neutral-950 border border-neutral-700 rounded text-indigo-400 hover:border-indigo-500 transition font-mono">KeyA</button>
+                    </div>
+                    <div class="flex flex-col space-y-1">
+                        <span class="text-[11px] text-neutral-400">後退 (Default: S)</span>
+                        <button id="bindS" onclick="startKeyBinding('s')" class="py-1 px-2 text-xs bg-neutral-950 border border-neutral-700 rounded text-indigo-400 hover:border-indigo-500 transition font-mono">KeyS</button>
+                    </div>
+                    <div class="flex flex-col space-y-1">
+                        <span class="text-[11px] text-neutral-400">右移動 (Default: D)</span>
+                        <button id="bindD" onclick="startKeyBinding('d')" class="py-1 px-2 text-xs bg-neutral-950 border border-neutral-700 rounded text-indigo-400 hover:border-indigo-500 transition font-mono">KeyD</button>
+                    </div>
+                    <div class="flex flex-col space-y-1">
+                        <span class="text-[11px] text-neutral-400">ジャンプ (Space)</span>
+                        <button id="bindSpace" onclick="startKeyBinding('space')" class="py-1 px-2 text-xs bg-neutral-950 border border-neutral-700 rounded text-indigo-400 hover:border-indigo-500 transition font-mono">Space</button>
+                    </div>
+                    <div class="flex flex-col space-y-1">
+                        <span class="text-[11px] text-neutral-400">スニーク (ShiftL)</span>
+                        <button id="bindShift" onclick="startKeyBinding('shift')" class="py-1 px-2 text-xs bg-neutral-950 border border-neutral-700 rounded text-indigo-400 hover:border-indigo-500 transition font-mono">ShiftLeft</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Realtime Debug View -->
+            <div class="space-y-2 border-t border-neutral-800 pt-4">
+                <label class="text-xs font-semibold text-neutral-500 uppercase tracking-wider block">リアルタイムステータス</label>
+                <div class="bg-neutral-950 p-2.5 rounded text-xs font-mono space-y-1 text-indigo-300">
+                    <div>Last Key Code: <span id="lblLastKey" class="text-white">-</span></div>
+                    <div>Right Arm (キーボード): <span id="lblRightArmMode" class="text-white">Hovering Keyboard</span></div>
+                    <div>Left Arm (マウス/キーボード右): <span id="lblLeftArmMode" class="text-white">Mouse Mode</span></div>
+                </div>
+                <!-- Mouse Indicator -->
+                <div class="grid grid-cols-3 gap-1 text-center font-mono text-[10px]">
+                    <div id="statMouseL" class="py-1 bg-neutral-950 border border-neutral-800 rounded text-neutral-500 transition-all">左クリック</div>
+                    <div id="statMouseM" class="py-1 bg-neutral-950 border border-neutral-800 rounded text-neutral-500 transition-all">中クリック</div>
+                    <div id="statMouseR" class="py-1 bg-neutral-950 border border-neutral-800 rounded text-neutral-500 transition-all">右クリック</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Help / Quick Tip -->
+        <div class="p-3 bg-neutral-950 border-t border-neutral-800 text-[11px] text-neutral-400 space-y-1">
+            <p class="font-semibold text-neutral-300"><i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i> アップデート情報 (v1.8.3)</p>
+            <p class="text-indigo-300">★ 足の体からの離れ（めり込み・隙間）を完全修正！</p>
+            <p>・足の回転軸（ピボット）のズレを解消し、胴体の付け根に綺麗に吸着・接続しました。</p>
+            <p>・座った状態でお尻と太ももに不自然な隙間が生まれない美しいポーズになりました！</p>
+        </div>
+    </div>
+
+    <!-- Toggle Controls Button (for clean display/streaming layout) -->
+    <button id="btnToggleSidebar" class="absolute top-4 left-4 z-20 bg-neutral-900 text-white border border-neutral-700 w-10 h-10 rounded-full flex items-center justify-center hover:bg-neutral-800 shadow-lg md:flex hidden">
+        <i id="sidebarIcon" class="fa-solid fa-chevron-left"></i>
+    </button>
+
+    <!-- 3D Render Area -->
+    <div id="canvasContainer" class="flex-1 h-3/5 md:h-full relative overflow-hidden bg-[#1a1a1a]">
+        <!-- Alert overlay for input capture -->
+        <div id="focusOverlay" class="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-center p-6 z-30 transition-opacity duration-300">
+            <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 max-w-sm shadow-2xl space-y-4">
+                <div class="w-16 h-16 bg-indigo-600/20 text-indigo-400 rounded-full flex items-center justify-center mx-auto text-2xl animate-pulse">
+                    <i class="fa-solid fa-mouse-pointer"></i>
+                </div>
+                <div class="space-y-1">
+                    <h3 class="text-white font-bold text-lg">入力のキャプチャを有効化</h3>
+                    <p class="text-xs text-neutral-400">キー入力やマウス移動を3Dキャラクターに反映させるために、画面の任意の場所をクリックしてください。</p>
+                </div>
+                <button id="btnActivateCapture" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition shadow-lg shadow-indigo-600/30">
+                    有効にする (クリック)
+                </button>
+            </div>
+        </div>
+
+        <canvas id="threeCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+    </div>
+
+    <script>
+        // --- 1. Global Setup & State ---
+        let scene, camera, renderer;
+        let character, skinTexture;
+        let isAlex = false;
+        let outerLayersVisible = true;
+        let demoMode = false;
+        let headSpeed = 1.0;
+        let isSidebarOpen = true;
+
+        // Interactive 3D Objects
+        let keyboardGroup, mouseGroup, mouseLeftBtn, mouseRightBtn, mouseBase;
+        let keyMeshes = {}; // To store 3D keys for animation
+        let deskMesh;
+
+        // Skeleton tracking & animations
+        let bodyParts = {};
+        const keyPositions = {}; // Dynamic positions of all 60% keys in world coordinates
+
+        // Model arm mesh references to allow dynamic scaling
+        let leftArmMeshRef, rightArmMeshRef;
+
+        // Typing strike timer to animate key tapping impact
+        let leftArmStrikeTime = 0; 
+        let rightArmStrikeTime = 0; 
+        let lastLeftTargetPos = new THREE.Vector3();
+        let lastRightTargetPos = new THREE.Vector3();
+
+        // Official 60% Keyboard Layout Structure
+        const keyLayout60 = [
+            // Row 0
+            { code: 'Escape', label: 'ESC', w: 1, x: 0, r: 0 },
+            { code: 'Digit1', label: '1', w: 1, x: 1, r: 0 },
+            { code: 'Digit2', label: '2', w: 1, x: 2, r: 0 },
+            { code: 'Digit3', label: '3', w: 1, x: 3, r: 0 },
+            { code: 'Digit4', label: '4', w: 1, x: 4, r: 0 },
+            { code: 'Digit5', label: '5', w: 1, x: 5, r: 0 },
+            { code: 'Digit6', label: '6', w: 1, x: 6, r: 0 },
+            { code: 'Digit7', label: '7', w: 1, x: 7, r: 0 },
+            { code: 'Digit8', label: '8', w: 1, x: 8, r: 0 },
+            { code: 'Digit9', label: '9', w: 1, x: 9, r: 0 },
+            { code: 'Digit0', label: '0', w: 1, x: 10, r: 0 },
+            { code: 'Minus', label: '-', w: 1, x: 11, r: 0 },
+            { code: 'Equal', label: '=', w: 1, x: 12, r: 0 },
+            { code: 'Backspace', label: 'BS', w: 2, x: 13.5, r: 0 },
+
+            // Row 1
+            { code: 'Tab', label: 'TAB', w: 1.5, x: 0.25, r: 1 },
+            { code: 'KeyQ', label: 'Q', w: 1, x: 1.5, r: 1 },
+            { code: 'KeyW', label: 'W', w: 1, x: 2.5, r: 1 },
+            { code: 'KeyE', label: 'E', w: 1, x: 3.5, r: 1 },
+            { code: 'KeyR', label: 'R', w: 1, x: 4.5, r: 1 },
+            { code: 'KeyT', label: 'T', w: 1, x: 5.5, r: 1 },
+            { code: 'KeyY', label: 'Y', w: 1, x: 6.5, r: 1 },
+            { code: 'KeyU', label: 'U', w: 1, x: 7.5, r: 1 },
+            { code: 'KeyI', label: 'I', w: 1, x: 8.5, r: 1 },
+            { code: 'KeyO', label: 'O', w: 1, x: 9.5, r: 1 },
+            { code: 'KeyP', label: 'P', w: 1, x: 10.5, r: 1 },
+            { code: 'BracketLeft', label: '[', w: 1, x: 11.5, r: 1 },
+            { code: 'BracketRight', label: ']', w: 1, x: 12.5, r: 1 },
+            { code: 'Backslash', label: '\\', w: 1.5, x: 13.75, r: 1 },
+
+            // Row 2
+            { code: 'CapsLock', label: 'CAPS', w: 1.75, x: 0.375, r: 2 },
+            { code: 'KeyA', label: 'A', w: 1, x: 1.75, r: 2 },
+            { code: 'KeyS', label: 'S', w: 1, x: 2.75, r: 2 },
+            { code: 'KeyD', label: 'D', w: 1, x: 3.75, r: 2 },
+            { code: 'KeyF', label: 'F', w: 1, x: 4.75, r: 2 },
+            { code: 'KeyG', label: 'G', w: 1, x: 5.75, r: 2 },
+            { code: 'KeyH', label: 'H', w: 1, x: 6.75, r: 2 },
+            { code: 'KeyJ', label: 'J', w: 1, x: 7.75, r: 2 },
+            { code: 'KeyK', label: 'K', w: 1, x: 8.75, r: 2 },
+            { code: 'KeyL', label: 'L', w: 1, x: 9.75, r: 2 },
+            { code: 'Semicolon', label: ';', w: 1, x: 10.75, r: 2 },
+            { code: 'Quote', label: '\'', w: 1, x: 11.75, r: 2 },
+            { code: 'Enter', label: 'ENTER', w: 2.25, x: 13.375, r: 2 },
+
+            // Row 3
+            { code: 'ShiftLeft', label: 'SHIFT', w: 2.25, x: 0.625, r: 3 },
+            { code: 'KeyZ', label: 'Z', w: 1, x: 2.25, r: 3 },
+            { code: 'KeyX', label: 'X', w: 1, x: 3.25, r: 3 },
+            { code: 'KeyC', label: 'C', w: 1, x: 4.25, r: 3 },
+            { code: 'KeyV', label: 'V', w: 1, x: 5.25, r: 3 },
+            { code: 'KeyB', label: 'B', w: 1, x: 6.25, r: 3 },
+            { code: 'KeyN', label: 'N', w: 1, x: 7.25, r: 3 },
+            { code: 'KeyM', label: 'M', w: 1, x: 8.25, r: 3 },
+            { code: 'Comma', label: ',', w: 1, x: 9.25, r: 3 },
+            { code: 'Period', label: '.', w: 1, x: 10.25, r: 3 },
+            { code: 'Slash', label: '/', w: 1, x: 11.25, r: 3 },
+            { code: 'ShiftRight', label: 'SHIFT', w: 2.75, x: 13.125, r: 3 },
+
+            // Row 4
+            { code: 'ControlLeft', label: 'CTRL', w: 1.25, x: 0.125, r: 4 },
+            { code: 'MetaLeft', label: 'WIN', w: 1.25, x: 1.375, r: 4 },
+            { code: 'AltLeft', label: 'ALT', w: 1.25, x: 2.625, r: 4 },
+            { code: 'Space', label: 'SPACE', w: 6.25, x: 6.375, r: 4 },
+            { code: 'AltRight', label: 'ALT', w: 1.25, x: 10.125, r: 4 },
+            { code: 'MetaRight', label: 'WIN', w: 1.25, x: 11.375, r: 4 },
+            { code: 'ContextMenu', label: 'FN', w: 1.25, x: 12.625, r: 4 },
+            { code: 'ControlRight', label: 'CTRL', w: 1.25, x: 13.875, r: 4 }
+        ];
+
+        // Customizable Key Bindings for standard Minecraft Actions
+        const keyBindings = {
+            'w': 'KeyW',
+            'a': 'KeyA',
+            's': 'KeyS',
+            'd': 'KeyD',
+            'space': 'Space',
+            'shift': 'ShiftLeft'
+        };
+
+        let currentlyBindingAction = null; // Configuration flag
+
+        // Active state trackers for all possible 60% keys
+        const activeKeys = {};
+        keyLayout60.forEach(k => {
+            activeKeys[k.code] = false;
+        });
+
+        const mouseState = {
+            x: 0, 
+            y: 0, 
+            currentX: 0,
+            currentY: 0,
+            left: false,
+            right: false,
+            middle: false
+        };
+
+        // Default Skin in base64 (Charcoal Hoodie style)
+        const defaultSkinUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFNElEQVR42u2bV2gUURSGv9g19m7sLcaosSg2bNjFhqiIYgN77zV2jYpt7D0q9g72gqiIig2bYgP7YgN7b3/uDPOfZZfN7mZ3Y7N78eHC7s7OznfOnf9899yZkiNHjhwlS7ZshSXYtWbYv/Z8+f3j+vPHteu3p6fHe/H8ObyXTx/C853rcXhX7X7gPff8+Xp7WvO+9/W9rVl9ffP+x9b99/WzZ+vtefn8uX6fXb8xXN99T7+vrq6Z33FOn1N8g3Xf973u9/X19PTo7/P63Lq9L8Zrvm+/e0/P08ePsOfrW/T5G78fG78+b/V7a+/L6+/9x8aH9Xf/eZ8x9nzZ6vN/bV3X6mv+tfFmvH/fF9fvv1/X6uv8+ff97XF/v/V7vHj2tA6ePX0S78LpU+g+Xzyrv6vXb0S/K8er6GvVfV9Ff+/t8zP6/E9Xv/Y+v7P2XvO7ZunHh/bX9fS86+yP+fX9H+f/Wfs6W5ev9vRnzXk5n7+281p9X9ff37S69fPnT3NfO/6665O9v9uI6V9un3XlB3L7e+3Dvv01+37j9fW77DPhunfYNevMcbvCfs66y/V1690m+R8/3Lz74g7Yv0OaT/vN37v/WfA/zX6/A7gR3R8eP8Z9p93WvsW+/n1a4Y9/fW/uP5sY2qfofb+A++Xg8MHHND+G34XvDqG8Z/rO2D3gAnXqH5b6mO91b7eA7g/tEPHv/f/ofZ9w9+N63XfD7v32fe17/v8d/Xp76m9PqjW1+K196u1T+b4D/q/pX1L9b6D7fUP6V/R8G/X8A/ovp/39xof1D+mY6qO36N/gY4Zun7Y0H2IrgE6ZunGvP/6u6PjG6XryK6H6ZgV0G2yrtN2vBfdZunYV9Ztrr73Y/fHdVup8Uu0Y0v947osM8fK/u90b63byu6D+B3QvUvXw16e4/WjP0f0z7C7XN0Y0SPrp7v9XNd/qY7v/Ees40zP2Y+mNExS9b9W9WNd/t67v/N8t6O4m6Y43f9DdfKff86b3BvWb/1n2Xb7O7/pE6rL+B5G6v6h+B7vP7zX6T/M4oZtO6uO8S9S7fP8j6fA9S/RP9N7C88R7/Yv6Z/k5X6WfqvP4g0S6zX6P/m9WNP/A+V/TepPoV/h9m9n9S0O+S/Y73fS9R1/L661u/Tf6v1B9bW/Y76V7u7ve";
+
+        // --- 2. Initialize Three.js ---
+        function initThree() {
+            const container = document.getElementById('canvasContainer');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a1a);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+            camera.position.set(0, 4.2, 4.0); // Perfect angle looking slightly down
+            camera.lookAt(0, 1.35, -0.6);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('threeCanvas'), antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight.position.set(3, 8, 5);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.bias = -0.001;
+            scene.add(dirLight);
+
+            // Glowing keyboard backlighting pointlight
+            const deskLight = new THREE.PointLight(0x6366f1, 1.2, 5);
+            deskLight.position.set(0, 2.1, -1.1);
+            scene.add(deskLight);
+
+            // Build Environment
+            buildDeskEnvironment();
+
+            // Load Default Skin
+            loadSkin(defaultSkinUrl);
+
+            // Handle Resize
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // --- 3. Build 3D Keyboard, Mouse & Desk ---
+        function buildDeskEnvironment() {
+            // Desk Mat / Table Top - FIXED dimensions to prevent body intersection
+            const deskGeo = new THREE.BoxGeometry(6, 0.1, 1.6);
+            const deskMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+            deskMesh = new THREE.Mesh(deskGeo, deskMat);
+            deskMesh.position.set(0, 1.8, -1.35); // Perfectly placed further front relative to player
+            deskMesh.receiveShadow = true;
+            scene.add(deskMesh);
+
+            // Desk Mat Pad
+            const padGeo = new THREE.BoxGeometry(4.5, 0.02, 1.15);
+            const padMat = new THREE.MeshStandardMaterial({ color: 0x0f0f11, roughness: 0.7 });
+            const padMesh = new THREE.Mesh(padGeo, padMat);
+            padMesh.position.set(0, 1.86, -1.35);
+            padMesh.receiveShadow = true;
+            scene.add(padMesh);
+
+            // 60% Keyboard Case / Body - REDUCED SIZE (横幅1.8, 奥行0.72)
+            const kbGeo = new THREE.BoxGeometry(1.8, 0.08, 0.72);
+            const kbMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.5 });
+            keyboardGroup = new THREE.Group();
+            const kbBody = new THREE.Mesh(kbGeo, kbMat);
+            kbBody.position.set(0, 0.04, 0);
+            kbBody.castShadow = true;
+            kbBody.receiveShadow = true;
+            keyboardGroup.add(kbBody);
+
+            // Build individual keycaps with authentic scaled-down 60% standard mappings
+            const uSize = 1.72 / 15.0; // Base 1U width unit (Scaled down from 2.4)
+            const rowHeight = 0.64 / 5.0; // Base row depth unit (Scaled down from 0.88)
+            const keyMatDefault = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.4 });
+
+            keyLayout60.forEach(k => {
+                const kw = k.w * uSize * 0.90; // Slight spacing gaps
+                const kd = rowHeight * 0.85;
+                const kh = 0.04;
+
+                const keyGeo = new THREE.BoxGeometry(kw, kh, kd);
+                const mesh = new THREE.Mesh(keyGeo, keyMatDefault.clone());
+                
+                // Calculations relative to starting from center of keyboard group
+                const posX = -0.9 + (k.x * uSize) + (kw / 2); // Half of 1.8 is 0.9
+                const posZ = -0.36 + (k.r * rowHeight) + (kd / 2); // Half of 0.72 is 0.36
+
+                mesh.position.set(posX, 0.08, posZ);
+                mesh.castShadow = true;
+                keyboardGroup.add(mesh);
+                keyMeshes[k.code] = mesh;
+
+                // Cache absolute world coordinate positions for character targeting
+                keyPositions[k.code] = new THREE.Vector3(
+                    -0.45 + posX, // Keyboard offset in world coordinates (shifted left)
+                    1.86 + 0.08,
+                    -1.25 + posZ
+                );
+            });
+
+            keyboardGroup.position.set(-0.45, 1.86, -1.25); 
+            scene.add(keyboardGroup);
+
+            // --- Multi-part Gaming Mouse (左・右独立クリックボタン対応) ---
+            mouseGroup = new THREE.Group();
+
+            // 1. Mouse Base Body (土台)
+            const baseGeo = new THREE.BoxGeometry(0.2, 0.05, 0.35);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.4 });
+            mouseBase = new THREE.Mesh(baseGeo, baseMat);
+            mouseBase.position.set(0, 0.025, 0);
+            mouseBase.castShadow = true;
+            mouseGroup.add(mouseBase);
+
+            // 2. Left Button
+            const leftBtnGeo = new THREE.BoxGeometry(0.095, 0.03, 0.18);
+            const leftBtnMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.3 });
+            mouseLeftBtn = new THREE.Mesh(leftBtnGeo, leftBtnMat);
+            mouseLeftBtn.position.set(-0.048, 0.055, -0.07);
+            mouseLeftBtn.castShadow = true;
+            mouseGroup.add(mouseLeftBtn);
+
+            // 3. Right Button
+            const rightBtnGeo = new THREE.BoxGeometry(0.095, 0.03, 0.18);
+            const rightBtnMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.3 });
+            mouseRightBtn = new THREE.Mesh(rightBtnGeo, rightBtnMat);
+            mouseRightBtn.position.set(0.048, 0.055, -0.07);
+            mouseRightBtn.castShadow = true;
+            mouseGroup.add(mouseRightBtn);
+
+            // Mouse overall settings - shifted further right (0.85 -> 0.65 with smaller keyboard) to resolve overlap
+            mouseGroup.position.set(0.65, 1.86, -1.25);
+            scene.add(mouseGroup);
+        }
+
+        // --- 4. Minecraft Skin Parser & 3D Constructor ---
+        function applyMinecraftUVs(geometry, u, v, w, h, d, texW = 64, texH = 64) {
+            const faces = [
+                { x: u + d + w, y: v + d, w: d, h: h },         // Right (+X)
+                { x: u, y: v + d, w: d, h: h },                 // Left (-X)
+                { x: u + d, y: v, w: w, h: d },                 // Top (+Y)
+                { x: u + d + w, y: v, w: w, h: d },             // Bottom (-Y)
+                { x: u + d, y: v + d, w: w, h: h },             // Front (+Z)
+                { x: u + d + w + d, y: v + d, w: w, h: h }      // Back (-Z)
+            ];
+
+            const uvs = geometry.attributes.uv;
+            for (let i = 0; i < 6; i++) {
+                const f = faces[i];
+                const x1 = f.x / texW;
+                const x2 = (f.x + f.w) / texW;
+                const y1 = 1 - (f.y + f.h) / texH;
+                const y2 = 1 - f.y / texH;
+
+                for (let j = 0; j < 6; j++) {
+                    const vertexIdx = i * 6 + j;
+                    const uVal = uvs.getX(vertexIdx);
+                    const vVal = uvs.getY(vertexIdx);
+
+                    const newU = x1 + uVal * (x2 - x1);
+                    const newV = y1 + vVal * (y2 - y1);
+
+                    uvs.setXY(vertexIdx, newU, newV);
+                }
+            }
+            uvs.needsUpdate = true;
+        }
+
+        function createCubeMesh(w, h, d, u, v, outerU = 0, outerV = 0, scaleOuter = 1.08, isArm = false) {
+            const p = 0.0625; // 1 pixel = 1/16 scale
+            const pw = Math.round(w / p);
+            const ph = Math.round(h / p);
+            const pd = Math.round(d / p);
+
+            const group = new THREE.Group();
+
+            // Base Inner Mesh
+            const geoInner = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+            applyMinecraftUVs(geoInner, u, v, pw, ph, pd);
+            const matInner = new THREE.MeshStandardMaterial({ map: skinTexture, roughness: 0.9, metalness: 0.1 });
+            const meshInner = new THREE.Mesh(geoInner, matInner);
+            meshInner.castShadow = true;
+            meshInner.receiveShadow = true;
+            group.add(meshInner);
+
+            // Overlay Clothes Mesh (Supports alpha values beautifully)
+            if (outerLayersVisible && outerU >= 0 && outerV >= 0 && (outerU !== 0 || outerV !== 0)) {
+                const geoOuter = new THREE.BoxGeometry(w * scaleOuter, h * scaleOuter, d * scaleOuter).toNonIndexed();
+                applyMinecraftUVs(geoOuter, outerU, outerV, pw, ph, pd);
+                const matOuter = new THREE.MeshStandardMaterial({ 
+                    map: skinTexture, 
+                    roughness: 0.9, 
+                    transparent: true,
+                    side: THREE.DoubleSide,
+                    alphaTest: 0.5 
+                });
+                const meshOuter = new THREE.Mesh(geoOuter, matOuter);
+                meshOuter.castShadow = true;
+                group.add(meshOuter);
+            }
+
+            // Expose the meshes as a list or custom properties if we need to scale them later
+            if (isArm) {
+                group.userData = {
+                    meshes: group.children,
+                    baseH: h
+                };
+            }
+
+            return group;
+        }
+
+        function loadSkin(url) {
+            const image = new Image();
+            image.crossOrigin = "anonymous";
+            image.onload = function() {
+                const isLegacy = (image.height === 32);
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = 64;
+                canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(image, 0, 0);
+
+                if (isLegacy) {
+                    const imgData = ctx.getImageData(0, 0, 64, 32);
+                    ctx.putImageData(imgData, 0, 0);
+                    ctx.drawImage(canvas, 0, 16, 16, 16, 16, 48, 16, 16);
+                    ctx.drawImage(canvas, 40, 16, 16, 16, 32, 48, 16, 16);
+                }
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.magFilter = THREE.NearestFilter;
+                texture.minFilter = THREE.NearestFilter;
+                skinTexture = texture;
+
+                rebuildCharacter();
+            };
+            image.src = url;
+        }
+
+        function rebuildCharacter() {
+            if (character) scene.remove(character);
+
+            character = new THREE.Group();
+            const p = 0.0625; // Pixel scale converter
+
+            // Head (8x8x8 px) - Inner: (0,0), Outer Hat: (32,0)
+            const headGroup = createCubeMesh(8*p, 8*p, 8*p, 0, 0, 32, 0, 1.08);
+            headGroup.position.set(0, 4*p, 0);
+            bodyParts.headPivot = new THREE.Group();
+            bodyParts.headPivot.position.set(0, 24*p, 0); 
+            bodyParts.headPivot.add(headGroup);
+            character.add(bodyParts.headPivot);
+
+            // Torso (8x12x4 px) - Inner: (16,16), Outer: (16,32)
+            const torsoGroup = createCubeMesh(8*p, 12*p, 4*p, 16, 16, 16, 32, 1.06);
+            torsoGroup.position.set(0, 18*p, 0);
+            bodyParts.torso = torsoGroup; // Store for Body Sway animations
+            character.add(torsoGroup);
+
+            const armW = isAlex ? 3*p : 4*p;
+            
+            // Left Arm - Inner: (32,48), Outer: (48,48)
+            bodyParts.leftArmPivot = new THREE.Group();
+            bodyParts.leftArmPivot.position.set(-6*p, 22*p, 0);
+            const leftArmMesh = createCubeMesh(armW, 12*p, 4*p, 32, 48, 48, 48, 1.06, true);
+            leftArmMesh.position.set(-armW/2, -6*p, 0); 
+            bodyParts.leftArmPivot.add(leftArmMesh);
+            leftArmMeshRef = leftArmMesh; // Keep reference to scale dynamically
+            character.add(bodyParts.leftArmPivot);
+
+            // Right Arm - Inner: (40,16), Outer: (40,32)
+            bodyParts.rightArmPivot = new THREE.Group();
+            bodyParts.rightArmPivot.position.set(6*p, 22*p, 0);
+            const rightArmMesh = createCubeMesh(armW, 12*p, 4*p, 40, 16, 40, 32, 1.06, true);
+            rightArmMesh.position.set(armW/2, -6*p, 0); 
+            bodyParts.rightArmPivot.add(rightArmMesh);
+            rightArmMeshRef = rightArmMesh; // Keep reference to scale dynamically
+            character.add(bodyParts.rightArmPivot);
+
+            // Left Leg (4x12x4 px) - Inner: (16,48), Outer: (0,48)
+            bodyParts.leftLegPivot = new THREE.Group();
+            bodyParts.leftLegPivot.position.set(-2*p, 12*p, 0);
+            const leftLegMesh = createCubeMesh(4*p, 12*p, 4*p, 16, 48, 0, 48, 1.06);
+            leftLegMesh.position.set(0, -6*p, 0);
+            bodyParts.leftLegPivot.add(leftLegMesh);
+            character.add(bodyParts.leftLegPivot);
+
+            // Right Leg (4x12x4 px) - Inner: (0,16), Outer: (0,32)
+            bodyParts.rightLegPivot = new THREE.Group();
+            bodyParts.rightLegPivot.position.set(2*p, 12*p, 0);
+            const rightLegMesh = createCubeMesh(4*p, 12*p, 4*p, 0, 16, 0, 32, 1.06);
+            rightLegMesh.position.set(0, -6*p, 0);
+            bodyParts.rightLegPivot.add(rightLegMesh);
+            character.add(bodyParts.rightLegPivot);
+
+            // Set Position Sitting back on chair facing forward
+            // FIXED character position to sit closer to desk and avoid intersection
+            character.position.set(0, 0.70, -0.45); 
+            character.rotation.y = Math.PI; // Face +Z (towards desk)
+            scene.add(character);
+
+            // Legs forward pose
+            // FIXED: Removed the extra offsets that caused legs to float away from the hip joint.
+            // Legs now pivot directly at the bottom-front of the torso for a seamless seated pose.
+            bodyParts.leftLegPivot.rotation.x = -Math.PI / 2;
+            bodyParts.rightLegPivot.rotation.x = -Math.PI / 2;
+        }
+
+        // --- 5. Interactive Mechanics (Input Processing) ---
+        function updateLocalMouseState(e) {
+            const bounds = renderer.domElement.getBoundingClientRect();
+            const normalizedX = ((e.clientX - bounds.left) / bounds.width) * 2 - 1;
+            const normalizedY = -((e.clientY - bounds.top) / bounds.height) * 2 + 1;
+
+            // Strict range clamps
+            mouseState.x = Math.max(-1.5, Math.min(1.5, normalizedX * 2.2));
+            mouseState.y = Math.max(-1.0, Math.min(1.0, normalizedY * 1.5));
+        }
+
+        // Bind Setup triggers
+        function startKeyBinding(action) {
+            currentlyBindingAction = action;
+            const btn = document.getElementById('bind' + action.charAt(0).toUpperCase() + action.slice(1));
+            if (btn) {
+                btn.innerText = 'キーを入力して...';
+                btn.className = "py-1 px-2 text-xs bg-indigo-950 border border-indigo-500 rounded text-indigo-300 transition font-mono animate-pulse";
+            }
+        }
+
+        // Monitor actual keypresses to match custom triggers and active keys
+        window.addEventListener('keydown', (e) => {
+            const pressedCode = e.code;
+
+            // Bind mapping update sequence
+            if (currentlyBindingAction) {
+                e.preventDefault();
+                keyBindings[currentlyBindingAction] = pressedCode;
+                
+                const btn = document.getElementById('bind' + currentlyBindingAction.charAt(0).toUpperCase() + currentlyBindingAction.slice(1));
+                if (btn) {
+                    btn.innerText = pressedCode;
+                    btn.className = "py-1 px-2 text-xs bg-neutral-950 border border-neutral-700 rounded text-indigo-400 hover:border-indigo-500 transition font-mono";
+                }
+                
+                currentlyBindingAction = null;
+                return;
+            }
+
+            // Real-time Visual status tracking for debug panel
+            document.getElementById('lblLastKey').innerText = pressedCode;
+
+            // Trigger typing strike timing logic to make hands jump and strike
+            const info = getKeyInfo(pressedCode);
+            if (info) {
+                // Left-side keys (x < 7.5) -> Handled by RIGHT arm
+                // Right-side keys (x >= 7.5) -> Handled by LEFT arm (normally mouse hand)
+                if (info.x < 7.5) {
+                    rightArmStrikeTime = 0.15; // Set strike velocity timer
+                } else {
+                    leftArmStrikeTime = 0.15; // Set strike velocity timer
+                }
+            }
+
+            // Determine if key is mapped to custom action triggers
+            for (const action in keyBindings) {
+                if (keyBindings[action] === pressedCode) {
+                    activeKeys[pressedCode] = true;
+                }
+            }
+
+            // If it's not mapped to a custom movement, still allow it to depress 3D model keys organically
+            if (activeKeys.hasOwnProperty(pressedCode)) {
+                activeKeys[pressedCode] = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const releasedCode = e.code;
+
+            for (const action in keyBindings) {
+                if (keyBindings[action] === releasedCode) {
+                    activeKeys[releasedCode] = false;
+                }
+            }
+
+            if (activeKeys.hasOwnProperty(releasedCode)) {
+                activeKeys[releasedCode] = false;
+            }
+        });
+
+        // Click event capturing
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.id !== 'threeCanvas' && e.target.id !== 'btnActivateCapture') return;
+            
+            if (e.button === 0) {
+                mouseState.left = true;
+                document.getElementById('statMouseL')?.classList.add('key-active');
+            } else if (e.button === 1) {
+                mouseState.middle = true;
+                document.getElementById('statMouseM')?.classList.add('key-active');
+            } else if (e.button === 2) {
+                mouseState.right = true;
+                document.getElementById('statMouseR')?.classList.add('key-active');
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                mouseState.left = false;
+                document.getElementById('statMouseL')?.classList.remove('key-active');
+            } else if (e.button === 1) {
+                mouseState.middle = false;
+                document.getElementById('statMouseM')?.classList.remove('key-active');
+            } else if (e.button === 2) {
+                mouseState.right = false;
+                document.getElementById('statMouseR')?.classList.remove('key-active');
+            }
+        });
+
+        document.getElementById('canvasContainer').addEventListener('mousemove', (e) => {
+            updateLocalMouseState(e);
+        });
+
+        renderer?.domElement.addEventListener('contextmenu', e => e.preventDefault());
+        document.getElementById('threeCanvas')?.addEventListener('contextmenu', e => e.preventDefault());
+
+        // --- 6. Rigging & Animation Loop ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            if (demoMode) {
+                simulateInputs(time);
+            }
+
+            // Interpolation movements
+            mouseState.currentX += (mouseState.x - mouseState.currentX) * 0.15;
+            mouseState.currentY += (mouseState.y - mouseState.currentY) * 0.15;
+
+            // Decaying typing strike animations over time
+            if (rightArmStrikeTime > 0) rightArmStrikeTime -= delta;
+            if (leftArmStrikeTime > 0) leftArmStrikeTime -= delta;
+
+            // Physical Desk mesh movements
+            updateDeskObjects(delta);
+
+            // Kinematic Character manipulations
+            if (character && bodyParts.leftArmPivot && bodyParts.rightArmPivot) {
+                rigCharacterInRealtime(time, delta);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function simulateInputs(time) {
+            // Autopilot Demo Random Typing generator
+            const keys = Object.keys(activeKeys);
+            if (Math.sin(time * 8) > 0.4) {
+                const randomKey = keys[Math.floor(Math.random() * keys.length)];
+                activeKeys[randomKey] = true;
+                document.getElementById('lblLastKey').innerText = randomKey;
+
+                // Fire strike trigger
+                const info = getKeyInfo(randomKey);
+                if (info) {
+                    if (info.x < 7.5) rightArmStrikeTime = 0.15;
+                    else leftArmStrikeTime = 0.15;
+                }
+                
+                setTimeout(() => {
+                    activeKeys[randomKey] = false;
+                }, 100);
+            }
+
+            // Autopilot Random Mouse sway generator
+            mouseState.x = Math.sin(time * 1.8) * 1.2;
+            mouseState.y = Math.cos(time * 1.1) * 0.6;
+
+            // Autopilot random click simulator
+            if (Math.sin(time * 6) > 0.8) {
+                const leftClick = Math.random() > 0.5;
+                if (leftClick) {
+                    mouseState.left = true;
+                    document.getElementById('statMouseL')?.classList.add('key-active');
+                    setTimeout(() => {
+                        mouseState.left = false;
+                        document.getElementById('statMouseL')?.classList.remove('key-active');
+                    }, 80);
+                } else {
+                    mouseState.right = true;
+                    document.getElementById('statMouseR')?.classList.add('key-active');
+                    setTimeout(() => {
+                        mouseState.right = false;
+                        document.getElementById('statMouseR')?.classList.remove('key-active');
+                    }, 80);
+                }
+            }
+        }
+
+        function updateDeskObjects(delta) {
+            // Smooth mouse sliding coordinates & independent click animation / neon backlighting
+            if (mouseGroup && mouseLeftBtn && mouseRightBtn) {
+                // FIXED: Repositioned central anchor (0.85 -> 0.65) to fit the scaled down keyboard and prevent overlap
+                const targetMouseX = 0.65 + (mouseState.currentX * 0.12);
+                const targetMouseZ = -1.25 - (mouseState.currentY * 0.12);
+                mouseGroup.position.x += (targetMouseX - mouseGroup.position.x) * 0.2;
+                mouseGroup.position.z += (targetMouseZ - mouseGroup.position.z) * 0.2;
+
+                // 1. Left Button physics & lighting
+                if (mouseState.left) {
+                    mouseLeftBtn.position.y = 0.045; // Pressed down
+                    mouseLeftBtn.material.color.setHex(0x6366f1); // Indigo color
+                    mouseLeftBtn.material.emissive.setHex(0x312e81); // Neon glow
+                } else {
+                    mouseLeftBtn.position.y = 0.055; // Released
+                    mouseLeftBtn.material.color.setHex(0x3f3f46);
+                    mouseLeftBtn.material.emissive.setHex(0x000000);
+                }
+
+                // 2. Right Button physics & lighting
+                if (mouseState.right) {
+                    mouseRightBtn.position.y = 0.045; // Pressed down
+                    mouseRightBtn.material.color.setHex(0xec4899); // Pink color
+                    mouseRightBtn.material.emissive.setHex(0x9d174d); // Neon glow
+                } else {
+                    mouseRightBtn.position.y = 0.055; // Released
+                    mouseRightBtn.material.color.setHex(0x3f3f46);
+                    mouseRightBtn.material.emissive.setHex(0x000000);
+                }
+            }
+
+            // Keyboard Keys Depressed rendering
+            for (const key in keyMeshes) {
+                const mesh = keyMeshes[key];
+                if (!mesh) continue;
+                
+                const targetY = activeKeys[key] ? 0.04 : 0.08;
+                mesh.position.y += (targetY - mesh.position.y) * 0.35;
+
+                // Emissive neon key coloring on push
+                if (activeKeys[key]) {
+                    mesh.material.color.setHex(0x6366f1);
+                    mesh.material.emissive.setHex(0x312e81);
+                } else {
+                    mesh.material.color.setHex(0x3f3f46);
+                    mesh.material.emissive.setHex(0x000000);
+                }
+            }
+        }
+
+        // Helper to find keyboard layout meta by key code
+        function getKeyInfo(code) {
+            return keyLayout60.find(k => k.code === code);
+        }
+
+        // Dynamically scale limb length and offset center point to achieve perfect 100% targeting
+        function applyDynamicArmScaling(meshRef, scaleY) {
+            if (!meshRef) return;
+            const p = 0.0625;
+            
+            // Adjust inner/outer scale.y variables
+            meshRef.scale.y = scaleY;
+            
+            // Shift the center point downward relative to shoulder pivot so shoulder joint remains anchored
+            meshRef.position.y = -6 * p * scaleY;
+        }
+
+        function rigCharacterInRealtime(time, delta) {
+            const p = 0.0625;
+
+            // 1. Head orientation tracking pointer movement (Yaw & Pitch adjustments)
+            if (bodyParts.headPivot) {
+                const targetYaw = mouseState.currentX * 0.45 * headSpeed;
+                const targetPitch = -mouseState.currentY * 0.35 * headSpeed;
+
+                bodyParts.headPivot.rotation.y += (targetYaw - bodyParts.headPivot.rotation.y) * 0.15;
+                bodyParts.headPivot.rotation.x += (targetPitch - bodyParts.headPivot.rotation.x) * 0.15;
+            }
+
+            // Breathe cycle
+            const breath = Math.sin(time * 2.0) * 0.02;
+            bodyParts.headPivot.position.y = (24 * p) + breath;
+
+            // Determine typing activity for left/right hands
+            let leftActiveTarget = null;  // Mapped to Keyboard Right side
+            let rightActiveTarget = null; // Mapped to Keyboard Left side
+
+            for (const code in activeKeys) {
+                if (activeKeys[code]) {
+                    const info = getKeyInfo(code);
+                    if (info && keyPositions[code]) {
+                        // Hand split mapping:
+                        // Left-side keys (x < 7.5) -> Handled by RIGHT arm (closer to left side)
+                        // Right-side keys (x >= 7.5) -> Handled by LEFT arm (normally mouse hand)
+                        if (info.x < 7.5) {
+                            rightActiveTarget = keyPositions[code];
+                        } else {
+                            leftActiveTarget = keyPositions[code];
+                        }
+                    }
+                }
+            }
+
+            // 3. Body Sway (ゲーミング全身ゆれ連動システム)
+            if (bodyParts.torso) {
+                const typingIntensity = (rightArmStrikeTime > 0 ? 0.05 : 0) + (leftArmStrikeTime > 0 ? 0.05 : 0);
+                const swayX = Math.sin(time * 3.0) * 0.01 + mouseState.currentX * 0.04 + (Math.sin(time * 15.0) * typingIntensity * 0.4);
+                const swayZ = Math.cos(time * 2.0) * 0.008 + Math.abs(mouseState.currentY) * 0.02;
+                
+                bodyParts.torso.rotation.z += (swayX - bodyParts.torso.rotation.z) * 0.1;
+                bodyParts.torso.rotation.x += (swayZ - bodyParts.torso.rotation.x) * 0.1;
+            }
+
+            // 4. RIGHT ARM (ワールド左側: キーボードの左半分を担当)
+            if (bodyParts.rightArmPivot) {
+                let targetPos = new THREE.Vector3(-0.45, 1.90, -1.25); // Default rest position (WASD area)
+
+                if (rightActiveTarget) {
+                    targetPos.copy(rightActiveTarget);
+                    lastRightTargetPos.copy(rightActiveTarget);
+                    document.getElementById('lblRightArmMode').innerText = "Typing (Left Keys)";
+                } else {
+                    // Soft organic idle sway while waiting over keyboard
+                    targetPos.copy(lastRightTargetPos.lengthSq() > 0 ? lastRightTargetPos : new THREE.Vector3(-0.45, 1.9, -1.25));
+                    targetPos.x += Math.sin(time * 2.5) * 0.05;
+                    targetPos.z += Math.cos(time * 1.8) * 0.02;
+                    document.getElementById('lblRightArmMode').innerText = "Hovering Keyboard";
+                }
+
+                // Convert target hand position to local character coordinates
+                const localTarget = targetPos.clone();
+                character.worldToLocal(localTarget);
+
+                // Add active strike physical drop bounce (ピストン打撃モーション)
+                if (rightArmStrikeTime > 0) {
+                    const strikePercent = rightArmStrikeTime / 0.15; // 1.0 down to 0.0
+                    const strikeY = -Math.sin(strikePercent * Math.PI) * 0.22; // Keypress punch depth
+                    localTarget.y += strikeY;
+                }
+
+                const localShoulder = bodyParts.rightArmPivot.position;
+                const dir = new THREE.Vector3().subVectors(localTarget, localShoulder);
+
+                // --- 100% CORRECT ROTATION BY QUATERNION ---
+                const dirNormalized = dir.clone().normalize();
+                const initialDir = new THREE.Vector3(0, -1, 0);
+                const targetQuaternion = new THREE.Quaternion().setFromUnitVectors(initialDir, dirNormalized);
+
+                // Smoothly interpolate current arm quaternion towards target orientation
+                bodyParts.rightArmPivot.quaternion.slerp(targetQuaternion, 0.22);
+
+                // --- DYNAMIC SCALING FOR PERFECT PINPOINT HIT ---
+                const distance = dir.length();
+                const standardArmLength = 12 * p; // Steve standard length
+                const scaleYFactor = Math.max(0.7, Math.min(1.5, distance / standardArmLength));
+                applyDynamicArmScaling(rightArmMeshRef, scaleYFactor); // FIXED: reference error resolved
+            }
+
+            // 5. LEFT ARM (ワールド右側: 通常はマウス、右側キー入力時のみキーボード右側を担当)
+            if (bodyParts.leftArmPivot) {
+                let targetPos = new THREE.Vector3();
+                let isLeftArmTyping = false;
+
+                if (leftActiveTarget) {
+                    // Keyboard right-side keys pull Left arm away from mouse
+                    targetPos.copy(leftActiveTarget);
+                    isLeftArmTyping = true;
+                    document.getElementById('lblLeftArmMode').innerText = "Typing (Right Keys)";
+                } else {
+                    // Default track the desktop mouse group directly
+                    mouseGroup.getWorldPosition(targetPos);
+                    
+                    // FINE-TUNED MOUSE COUPLING OFFSET:
+                    // Make sure hand is resting exactly on top of the physical mouse body
+                    targetPos.y += 0.055;  // Hand placement offset over mouse height
+                    targetPos.z -= 0.04;  // Slightly behind to simulate wrist palm placement
+                    targetPos.x -= 0.01;
+                    document.getElementById('lblLeftArmMode').innerText = "Mouse Mode (Grip)";
+                }
+
+                // Convert target hand position to local character coordinates
+                const localTargetL = targetPos.clone();
+                character.worldToLocal(localTargetL);
+
+                // Add physical feedback movements
+                if (isLeftArmTyping && leftArmStrikeTime > 0) {
+                    // Tap impact bounce (Keyboard Mode)
+                    const strikePercent = leftArmStrikeTime / 0.15;
+                    const strikeY = -Math.sin(strikePercent * Math.PI) * 0.22;
+                    localTargetL.y += strikeY;
+                } else if (!isLeftArmTyping && (mouseState.left || mouseState.right)) {
+                    // Clicking slightly depresses the shoulder/elbow (Mouse Mode)
+                    localTargetL.y -= 0.02;
+                }
+
+                const localShoulderL = bodyParts.leftArmPivot.position;
+                const dirL = new THREE.Vector3().subVectors(localTargetL, localShoulderL);
+
+                // --- 100% CORRECT ROTATION BY QUATERNION (LEFT ARM) ---
+                const dirNormalizedL = dirL.clone().normalize();
+                const initialDirL = new THREE.Vector3(0, -1, 0);
+                const targetQuaternionL = new THREE.Quaternion().setFromUnitVectors(initialDirL, dirNormalizedL);
+
+                // Quick interpolation for highly responsive mouse/keyboard switching
+                const followSpeed = isLeftArmTyping ? 0.22 : 0.32; // Highly dynamic mouse tracing
+                bodyParts.leftArmPivot.quaternion.slerp(targetQuaternionL, followSpeed);
+
+                // --- DYNAMIC SCALING FOR PERFECT PINPOINT HIT ---
+                const distanceL = dirL.length();
+                const standardArmLengthL = 12 * p;
+                const scaleYFactorL = Math.max(0.7, Math.min(1.5, distanceL / standardArmLengthL));
+                applyDynamicArmScaling(leftArmMeshRef, scaleYFactorL); // FIXED: reference error resolved
+            }
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvasContainer');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // --- 7. UI Controls Interactivity Actions ---
+        
+        document.getElementById('skinInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    loadSkin(event.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Drag & Drop Skin uploads
+        const container = document.getElementById('canvasContainer');
+        container.addEventListener('dragover', (e) => e.preventDefault());
+        container.addEventListener('drop', (e) => {
+            e.preventDefault();
+            const file = e.dataTransfer.files[0];
+            if (file && file.type === "image/png") {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    loadSkin(event.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Model selector buttons
+        document.getElementById('btnSteve').addEventListener('click', () => {
+            isAlex = false;
+            updateModelTypeButtons();
+            rebuildCharacter();
+        });
+
+        document.getElementById('btnAlex').addEventListener('click', () => {
+            isAlex = true;
+            updateModelTypeButtons();
+            rebuildCharacter();
+        });
+
+        function updateModelTypeButtons() {
+            const s = document.getElementById('btnSteve');
+            const a = document.getElementById('btnAlex');
+            if (isAlex) {
+                a.className = "py-1 px-2 text-xs font-semibold rounded bg-indigo-600 text-white border border-indigo-500 transition";
+                s.className = "py-1 px-2 text-xs font-semibold rounded bg-neutral-800 text-neutral-400 border border-neutral-700 hover:bg-neutral-700 hover:text-white transition";
+            } else {
+                s.className = "py-1 px-2 text-xs font-semibold rounded bg-indigo-600 text-white border border-indigo-500 transition";
+                a.className = "py-1 px-2 text-xs font-semibold rounded bg-neutral-800 text-neutral-400 border border-neutral-700 hover:bg-neutral-700 hover:text-white transition";
+            }
+        }
+
+        // Toggle clothing layers
+        document.getElementById('checkOuterLayer').addEventListener('change', (e) => {
+            outerLayersVisible = e.target.checked;
+            rebuildCharacter();
+        });
+
+        // Background presets
+        function changeBg(colorHex) {
+            document.getElementById('checkTransparent').checked = false;
+            scene.background = new THREE.Color(colorHex);
+            document.getElementById('bgColorPicker').value = colorHex;
+            document.getElementById('canvasContainer').style.background = colorHex;
+        }
+
+        document.getElementById('bgColorPicker').addEventListener('input', (e) => {
+            document.getElementById('checkTransparent').checked = false;
+            scene.background = new THREE.Color(e.target.value);
+            document.getElementById('canvasContainer').style.background = e.target.value;
+        });
+
+        document.getElementById('checkTransparent').addEventListener('change', (e) => {
+            if (e.target.checked) {
+                renderer.setClearColor(0x000000, 0);
+                scene.background = null;
+                document.getElementById('canvasContainer').style.background = 'transparent';
+            } else {
+                const colorVal = document.getElementById('bgColorPicker').value;
+                scene.background = new THREE.Color(colorVal);
+                document.getElementById('canvasContainer').style.background = colorVal;
+            }
+        });
+
+        document.getElementById('checkDemoMode').addEventListener('change', (e) => {
+            demoMode = e.target.checked;
+        });
+
+        document.getElementById('rangeHeadSpeed').addEventListener('input', (e) => {
+            headSpeed = parseFloat(e.target.value);
+            document.getElementById('headSpeedVal').innerText = headSpeed.toFixed(1);
+        });
+
+        document.getElementById('btnActivateCapture').addEventListener('click', () => {
+            document.getElementById('focusOverlay').classList.add('opacity-0');
+            setTimeout(() => {
+                document.getElementById('focusOverlay').style.display = 'none';
+            }, 300);
+        });
+
+        document.getElementById('btnToggleSidebar').addEventListener('click', () => {
+            const sidebar = document.getElementById('controlPanel');
+            const icon = document.getElementById('sidebarIcon');
+            if (isSidebarOpen) {
+                sidebar.style.width = '0px';
+                sidebar.style.minWidth = '0px';
+                sidebar.style.opacity = '0';
+                icon.className = "fa-solid fa-chevron-right";
+            } else {
+                sidebar.style.width = '';
+                sidebar.style.minWidth = '';
+                sidebar.style.opacity = '1';
+                icon.className = "fa-solid fa-chevron-left";
+            }
+            isSidebarOpen = !isSidebarOpen;
+            setTimeout(onWindowResize, 350);
+        });
+
+        // Camera dragging mechanics (Completely locked to prevent NaN/out of boundary bugs)
+        let isRightDragging = false;
+        let prevMousePos = { x: 0, y: 0 };
+        const canvasEl = document.getElementById('threeCanvas');
+
+        canvasEl.addEventListener('mousedown', (e) => {
+            isRightDragging = true;
+            prevMousePos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => {
+            isRightDragging = false;
+        });
+
+        canvasEl.addEventListener('mousemove', (e) => {
+            if (!isRightDragging) return;
+            const deltaX = e.clientX - prevMousePos.x;
+            const deltaY = e.clientY - prevMousePos.y;
+
+            const target = new THREE.Vector3(0, 1.4, -0.6); // Camera lock focal target
+            const radius = camera.position.distanceTo(target);
+            if (radius === 0) return;
+
+            let theta = Math.atan2(camera.position.x - target.x, camera.position.z - target.z);
+            let phi = Math.acos(Math.min(1, Math.max(-1, (camera.position.y - target.y) / radius)));
+
+            theta -= deltaX * 0.007;
+            phi = Math.max(0.1, Math.min(Math.PI / 2 - 0.05, phi - deltaY * 0.007)); 
+
+            camera.position.x = target.x + radius * Math.sin(phi) * Math.sin(theta);
+            camera.position.z = target.z + radius * Math.sin(phi) * Math.cos(theta);
+            camera.position.y = target.y + radius * Math.cos(phi);
+            camera.lookAt(target);
+
+            prevMousePos = { x: e.clientX, y: e.clientY };
+        });
+
+        canvasEl.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY * 0.002;
+            const target = new THREE.Vector3(0, 1.4, -0.6);
+            const dir = new THREE.Vector3().subVectors(camera.position, target);
+            const newDist = Math.max(1.2, Math.min(8.0, dir.length() + factor * dir.length()));
+            dir.normalize().multiplyScalar(newDist);
+            camera.position.copy(dir).add(target);
+            camera.lookAt(target);
+        }, { passive: false });
+
+        // Touch gestures
+        let touchStartDist = 0;
+        canvasEl.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                isRightDragging = true;
+                prevMousePos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            } else if (e.touches.length === 2) {
+                touchStartDist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+            }
+        });
+
+        canvasEl.addEventListener('touchend', () => {
+            isRightDragging = false;
+            touchStartDist = 0;
+        });
+
+        canvasEl.addEventListener('touchmove', (e) => {
+            if (isRightDragging && e.touches.length === 1) {
+                const touch = e.touches[0];
+                const deltaX = touch.clientX - prevMousePos.x;
+                const deltaY = touch.clientY - prevMousePos.y;
+
+                const target = new THREE.Vector3(0, 1.4, -0.6);
+                const radius = camera.position.distanceTo(target);
+                if (radius === 0) return;
+
+                let theta = Math.atan2(camera.position.x - target.x, camera.position.z - target.z);
+                let phi = Math.acos(Math.min(1, Math.max(-1, (camera.position.y - target.y) / radius)));
+
+                theta -= deltaX * 0.01;
+                phi = Math.max(0.1, Math.min(Math.PI / 2 - 0.05, phi - deltaY * 0.01));
+
+                camera.position.x = target.x + radius * Math.sin(phi) * Math.sin(theta);
+                camera.position.z = target.z + radius * Math.sin(phi) * Math.cos(theta);
+                camera.position.y = target.y + radius * Math.cos(phi);
+                camera.lookAt(target);
+
+                prevMousePos = { x: touch.clientX, y: touch.clientY };
+            } else if (e.touches.length === 2 && touchStartDist > 0) {
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                const factor = (touchStartDist - dist) * 0.02;
+                const target = new THREE.Vector3(0, 1.4, -0.6);
+                const dir = new THREE.Vector3().subVectors(camera.position, target);
+                const newDist = Math.max(1.2, Math.min(8.0, dir.length() + factor));
+                dir.normalize().multiplyScalar(newDist);
+                camera.position.copy(dir).add(target);
+                camera.lookAt(target);
+                touchStartDist = dist;
+            }
+        });
+
+        window.onload = () => {
+            initThree();
+            animate();
+            updateModelTypeButtons();
+        };
+
+    </script>
+</body>
+</html>
